@@ -28,8 +28,19 @@ jobs:
           set -euo pipefail
           sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
           xcodebuild -version
-          swift --version
-          swift --version | grep -Eq 'Swift version 6\.2'
+          swift_version="$(swift --version)"
+          echo "$swift_version"
+          swift_major_minor="$(printf '%s\n' "$swift_version" | sed -nE 's/^Apple Swift version ([0-9]+\.[0-9]+).*/\1/p')"
+          if [[ -z "$swift_major_minor" ]]; then
+            echo "Could not read the Swift compiler version."
+            exit 1
+          fi
+          swift_major="${swift_major_minor%%.*}"
+          swift_minor="${swift_major_minor#*.}"
+          if (( swift_major < 6 || (swift_major == 6 && swift_minor < 2) )); then
+            echo "Swift 6.2 or later is required; found $swift_major_minor."
+            exit 1
+          fi
 
       - name: Install JavaScript dependencies
         run: npm ci
