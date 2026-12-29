@@ -1,18 +1,32 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { Stack } from "expo-router";
+import { Platform } from "react-native";
+import * as SplashScreen from "expo-splash-screen";
+import { ProjectsProvider } from "@/store/projects";
+import { ProfileProvider } from "@/store/profile";
+import { AnimatedSplashOverlay } from "@/components/animated-icon";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+if (Platform.OS !== "web") {
+  SplashScreen.preventAutoHideAsync().catch(() => undefined);
+  SplashScreen.setOptions({ duration: 320, fade: true });
+}
 
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ProfileProvider>
+    <ProjectsProvider>
+      <>
+      <Stack screenOptions={{ headerShown: false, animation: "fade_from_bottom" }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="login" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="project/[id]" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="new-project" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="new-task" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+        <Stack.Screen name="new-event" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+      </Stack>
       <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+      </>
+    </ProjectsProvider>
+    </ProfileProvider>
   );
 }

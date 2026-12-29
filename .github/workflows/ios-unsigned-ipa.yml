@@ -1,0 +1,81 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods dependencies
+        run: pod install --project-directory=ios
+
+      - name: Build and package an unsigned device IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
+          if [[ -z "$workspace" ]]; then
+            echo "Expo did not generate an Xcode workspace."
+            exit 1
+          fi
+
+          scheme="$(xcodebuild -list -workspace "$workspace" | awk '/Schemes:/{getline; gsub(/^[[:space:]]+/, ""); print; exit}')"
+          if [[ -z "$scheme" ]]; then
+            echo "Could not find an Xcode scheme in $workspace."
+            exit 1
+          fi
+          echo "Building Xcode scheme: $scheme"
+
+          derived_data="$RUNNER_TEMP/ios-derived-data"
+          xcodebuild \
+            -workspace "$workspace" \
+            -scheme "$scheme" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$derived_data" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY='' \
+            build
+
+          app_path="$derived_data/Build/Products/Release-iphoneos/$scheme.app"
+          if [[ ! -d "$app_path" ]]; then
+            echo "Xcode did not produce the expected iPhone app at $app_path."
+            exit 1
+          fi
+
+          package_dir="$RUNNER_TEMP/unsigned-ipa"
+          mkdir -p "$package_dir/Payload"
+          cp -R "$app_path" "$package_dir/Payload/$scheme.app"
+          (cd "$package_dir" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/TrindadeHub-unsigned.ipa" Payload)
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrindadeHub-unsigned-IPA
+          path: TrindadeHub-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7

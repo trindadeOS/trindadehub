@@ -1,148 +1,82 @@
-import { Image } from 'expo-image';
-import * as SplashScreen from 'expo-splash-screen';
-import { useState } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import * as SplashScreen from "expo-splash-screen";
+import { useRef, useState } from "react";
+import { Platform, StyleSheet, Text } from "react-native";
+import Animated, { FadeIn, FadeInDown, FadeOut, StretchInX, ZoomIn } from "react-native-reanimated";
+import { RabbitIcon } from "@/components/rabbit-icon";
 
-const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
-const DURATION = 600;
+const HOLD_DURATION = 1_150;
 
 export function AnimatedSplashOverlay() {
-  const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
+  const started = useRef(false);
+
+  const startOpening = () => {
+    if (started.current) return;
+    started.current = true;
+    if (Platform.OS !== "web") void SplashScreen.hideAsync().catch(() => undefined);
+    setTimeout(() => setVisible(false), HOLD_DURATION);
+  };
 
   if (!visible) return null;
 
-  const splashKeyframe = new Keyframe({
-    0: {
-      transform: [{ scale: 1 }],
-      opacity: 1,
-    },
-    20: {
-      opacity: 1,
-    },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
-    },
-    100: {
-      opacity: 0,
-      transform: [{ scale: 1 }],
-      easing: Easing.elastic(0.7),
-    },
-  });
-
-  const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;
-
-  return animate ? (
-    <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
-        'worklet';
-        if (finished) {
-          scheduleOnRN(setVisible, false);
-        }
-      })}
-      style={styles.splashOverlay}>
-      {image}
-    </Animated.View>
-  ) : (
-    <View
-      onLayout={() => {
-        SplashScreen.hideAsync().finally(() => {
-          setAnimate(true);
-        });
-      }}
-      style={styles.splashOverlay}>
-      {image}
-    </View>
-  );
-}
-
-const keyframe = new Keyframe({
-  0: {
-    transform: [{ scale: INITIAL_SCALE_FACTOR }],
-  },
-  100: {
-    transform: [{ scale: 1 }],
-    easing: Easing.elastic(0.7),
-  },
-});
-
-const logoKeyframe = new Keyframe({
-  0: {
-    transform: [{ scale: 1.3 }],
-    opacity: 0,
-  },
-  40: {
-    transform: [{ scale: 1.3 }],
-    opacity: 0,
-    easing: Easing.elastic(0.7),
-  },
-  100: {
-    opacity: 1,
-    transform: [{ scale: 1 }],
-    easing: Easing.elastic(0.7),
-  },
-});
-
-const glowKeyframe = new Keyframe({
-  0: {
-    transform: [{ rotateZ: '0deg' }],
-  },
-  100: {
-    transform: [{ rotateZ: '7200deg' }],
-  },
-});
-
-export function AnimatedIcon() {
   return (
-    <View style={styles.iconContainer}>
-      <Animated.View entering={glowKeyframe.duration(60 * 1000 * 4)} style={styles.glow}>
-        <Image style={styles.glow} source={require('@/assets/images/logo-glow.png')} />
+    <Animated.View
+      entering={FadeIn.duration(180)}
+      exiting={FadeOut.duration(420)}
+      onLayout={startOpening}
+      style={styles.overlay}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Animated.View entering={FadeIn.duration(700)} style={styles.glow} />
+      <Animated.View entering={ZoomIn.duration(620)} style={styles.logo}>
+        <RabbitIcon size={104} />
       </Animated.View>
-
-      <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />
-      <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
-        <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />
+      <Animated.View entering={FadeInDown.duration(480).delay(140)} style={styles.wordmark}>
+        <Text style={styles.title}>TrindadeHub</Text>
+        <Text style={styles.tagline}>SEU TEMPO, SUAS IDEIAS</Text>
       </Animated.View>
-    </View>
+      <Animated.View entering={FadeIn.duration(800).delay(300)} style={styles.progressTrack}>
+        <Animated.View entering={StretchInX.duration(780).delay(260)} style={styles.progressFill} />
+      </Animated.View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  imageContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1000,
+    backgroundColor: "#100e15",
+    alignItems: "center",
+    justifyContent: "center",
   },
   glow: {
-    width: 201,
-    height: 201,
-    position: 'absolute',
+    position: "absolute",
+    width: 250,
+    height: 250,
+    borderRadius: 125,
+    backgroundColor: "#6d3fc0",
+    opacity: 0.13,
   },
-  iconContainer: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 128,
-    height: 128,
-    zIndex: 100,
+  logo: {
+    width: 126,
+    height: 126,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 36,
+    borderWidth: 1,
+    borderColor: "rgba(211,190,255,0.2)",
+    backgroundColor: "rgba(255,255,255,0.035)",
+    shadowColor: "#9c69ff",
+    shadowOpacity: 0.24,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
-  image: {
-    width: 76,
-    height: 71,
-  },
-  background: {
-    borderRadius: 40,
-    experimental_backgroundImage: `linear-gradient(180deg, #3C9FFE, #0274DF)`,
-    width: 128,
-    height: 128,
-    position: 'absolute',
-  },
-  splashOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1000,
-  },
+  wordmark: { alignItems: "center", marginTop: 27 },
+  title: { color: "#fff", fontSize: 24, fontWeight: "700", letterSpacing: -0.6 },
+  tagline: { color: "#aaa3b7", fontSize: 9, fontWeight: "600", letterSpacing: 2, marginTop: 7 },
+  progressTrack: { width: 82, height: 2, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.12)", overflow: "hidden", marginTop: 32 },
+  progressFill: { width: "65%", height: "100%", borderRadius: 2, backgroundColor: "#b997ff" },
 });
