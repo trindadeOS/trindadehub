@@ -46,20 +46,19 @@ jobs:
           target="$(basename "$project" .xcodeproj)"
           echo "Building Xcode target: $target"
 
-          derived_data="$RUNNER_TEMP/ios-derived-data"
+          products_dir="$RUNNER_TEMP/ios-products"
           xcodebuild \
             -project "$project" \
             -target "$target" \
             -configuration Release \
             -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath "$derived_data" \
+            CONFIGURATION_BUILD_DIR="$products_dir" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
             build
 
-          app_path="$derived_data/Build/Products/Release-iphoneos/$target.app"
+          app_path="$products_dir/$target.app"
           if [[ ! -d "$app_path" ]]; then
             echo "Xcode did not produce the expected iPhone app at $app_path."
             exit 1
