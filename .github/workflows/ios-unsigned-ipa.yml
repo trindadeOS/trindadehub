@@ -8,8 +8,8 @@ permissions:
 
 jobs:
   build-ipa:
-    # Prefer x64 while GitHub-hosted macOS ARM capacity is constrained.
-    runs-on: macos-15-intel
+    # Xcode 26.6 includes Swift tools 6.2, required by the `apple` package.
+    runs-on: macos-26-intel
     timeout-minutes: 60
 
     steps:
@@ -21,6 +21,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+
+      - name: Select and verify Xcode 26.6
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          swift --version
+          swift --version | grep -Eq 'Swift version 6\.2'
 
       - name: Install JavaScript dependencies
         run: npm ci
