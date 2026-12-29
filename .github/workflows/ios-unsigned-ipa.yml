@@ -25,6 +25,30 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
+      - name: Raise Expo module scan timeout for macOS CI
+        shell: bash
+        run: |
+          set -euo pipefail
+          scanner="$(find node_modules/expo-modules-autolinking -path '*/platforms/apple/moduleScanner.js' -print -quit)"
+          if [[ -z "$scanner" ]]; then
+            echo "Could not locate Expo's Apple module scanner."
+            exit 1
+          fi
+
+          node - "$scanner" <<'NODE'
+          const fs = require('node:fs');
+          const file = process.argv[2];
+          const source = fs.readFileSync(file, 'utf8');
+          if (/timeout:\s*60000/.test(source)) {
+            console.log('Expo module scan timeout is already 60 seconds.');
+          } else if (/timeout:\s*5000/.test(source)) {
+            fs.writeFileSync(file, source.replace(/timeout:\s*5000/, 'timeout: 60000'));
+            console.log('Raised Expo module scan timeout from 5 to 60 seconds.');
+          } else {
+            throw new Error(`Unexpected Expo module scanner timeout in ${file}`);
+          }
+          NODE
+
       - name: Generate the iOS project
         run: npx expo prebuild --platform ios --no-install
 
