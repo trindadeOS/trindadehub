@@ -8,7 +8,8 @@ permissions:
 
 jobs:
   build-ipa:
-    runs-on: macos-15
+    # Prefer x64 while GitHub-hosted macOS ARM capacity is constrained.
+    runs-on: macos-15-intel
     timeout-minutes: 60
 
     steps:
