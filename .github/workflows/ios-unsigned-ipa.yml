@@ -60,29 +60,48 @@ jobs:
         run: |
           set -euo pipefail
 
+          workspace="$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)"
           project="$(find ios -maxdepth 1 -name '*.xcodeproj' -print -quit)"
-          if [[ -z "$project" ]]; then
-            echo "Expo did not generate an Xcode project."
+          if [[ -z "$workspace" || -z "$project" ]]; then
+            echo "Expo did not generate an Xcode project and CocoaPods workspace."
             exit 1
           fi
 
-          # Expo names the generated iOS project and app target from the app name.
-          target="$(basename "$project" .xcodeproj)"
-          echo "Building Xcode target: $target"
+          # The workspace contains Pod dependencies. Select the app's scheme
+          # explicitly so a Pod scheme such as `boost` is never built alone.
+          app_name="$(basename "$project" .xcodeproj)"
+          scheme="$(xcodebuild -list -workspace "$workspace" | awk -v wanted="$app_name" '
+            /Schemes:/ { in_schemes = 1; next }
+            in_schemes {
+              line = $0
+              gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
+              if (line == wanted) {
+                print line
+                exit
+              }
+            }
+          ')"
+          if [[ -z "$scheme" ]]; then
+            echo "Could not find app scheme '$app_name' in $workspace. Available schemes:"
+            xcodebuild -list -workspace "$workspace"
+            exit 1
+          fi
+          echo "Building Xcode scheme: $scheme"
 
-          products_dir="$RUNNER_TEMP/ios-products"
+          derived_data="$RUNNER_TEMP/ios-derived-data"
           xcodebuild \
-            -project "$project" \
-            -target "$target" \
+            -workspace "$workspace" \
+            -scheme "$scheme" \
             -configuration Release \
             -sdk iphoneos \
-            CONFIGURATION_BUILD_DIR="$products_dir" \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$derived_data" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY='' \
             build
 
-          app_path="$products_dir/$target.app"
+          app_path="$derived_data/Build/Products/Release-iphoneos/$app_name.app"
           if [[ ! -d "$app_path" ]]; then
             echo "Xcode did not produce the expected iPhone app at $app_path."
             exit 1
@@ -90,7 +109,7 @@ jobs:
 
           package_dir="$RUNNER_TEMP/unsigned-ipa"
           mkdir -p "$package_dir/Payload"
-          cp -R "$app_path" "$package_dir/Payload/$target.app"
+          cp -R "$app_path" "$package_dir/Payload/$app_name.app"
           (cd "$package_dir" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/TrindadeHub-unsigned.ipa" Payload)
 
       - name: Upload IPA artifact
