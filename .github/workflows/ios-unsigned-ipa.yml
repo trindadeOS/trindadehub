@@ -43,26 +43,26 @@ jobs:
             exit 1
           fi
 
-          # Listing the workspace includes CocoaPods schemes (for example,
-          # boost). List the app project so the first scheme is the app target.
-          scheme="$(xcodebuild -list -project "$project" | awk '
-            /^Schemes:/ { in_schemes = 1; next }
-            in_schemes && /^[[:space:]]*[^[:space:]]/ {
+          # The generated project may not expose a shared scheme. Its first
+          # target is the app; pod targets live in a separate project.
+          target="$(xcodebuild -list -project "$project" | awk '
+            /^Targets:/ { in_targets = 1; next }
+            in_targets && /^[[:space:]]+[^[:space:]]/ {
               gsub(/^[[:space:]]+|[[:space:]]+$/, "")
               print
               exit
             }
           ')"
-          if [[ -z "$scheme" ]]; then
-            echo "Could not find an app Xcode scheme in $project."
+          if [[ -z "$target" ]]; then
+            echo "Could not find an app target in $project."
             exit 1
           fi
-          echo "Building Xcode scheme: $scheme"
+          echo "Building Xcode target: $target"
 
           derived_data="$RUNNER_TEMP/ios-derived-data"
           xcodebuild \
-            -workspace "$workspace" \
-            -scheme "$scheme" \
+            -project "$project" \
+            -target "$target" \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -72,7 +72,7 @@ jobs:
             CODE_SIGN_IDENTITY='' \
             build
 
-          app_path="$derived_data/Build/Products/Release-iphoneos/$scheme.app"
+          app_path="$derived_data/Build/Products/Release-iphoneos/$target.app"
           if [[ ! -d "$app_path" ]]; then
             echo "Xcode did not produce the expected iPhone app at $app_path."
             exit 1
@@ -80,7 +80,7 @@ jobs:
 
           package_dir="$RUNNER_TEMP/unsigned-ipa"
           mkdir -p "$package_dir/Payload"
-          cp -R "$app_path" "$package_dir/Payload/$scheme.app"
+          cp -R "$app_path" "$package_dir/Payload/$target.app"
           (cd "$package_dir" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/TrindadeHub-unsigned.ipa" Payload)
 
       - name: Upload IPA artifact
